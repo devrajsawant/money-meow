@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080808" />
+    <meta name="description" content="A local expense log app with a cat-face coin icon." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="money-meow" />
 
     <title>money-meow</title>
+
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="icons/cat-coin.svg" />
+    <link rel="apple-touch-icon" href="icons/cat-coin.svg" />
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -136,14 +145,24 @@
           <p class="mt-3 text-sm text-zinc-700">local expense log</p>
         </div>
 
-        <button
-          id="helpButton"
-          type="button"
-          aria-label="Show instructions"
-          class="flex h-10 w-10 items-center justify-center rounded-full text-xl text-zinc-600 transition hover:bg-zinc-900 hover:text-zinc-200"
-        >
-          ?
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            id="installButton"
+            type="button"
+            class="hidden rounded-full border border-zinc-800 px-3 py-2 text-sm text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
+          >
+            install
+          </button>
+
+          <button
+            id="helpButton"
+            type="button"
+            aria-label="Show instructions"
+            class="flex h-10 w-10 items-center justify-center rounded-full text-xl text-zinc-600 transition hover:bg-zinc-900 hover:text-zinc-200"
+          >
+            ?
+          </button>
+        </div>
       </header>
 
       <!-- Expense input -->
@@ -378,6 +397,7 @@
       const message = document.getElementById("message");
 
       const helpButton = document.getElementById("helpButton");
+      const installButton = document.getElementById("installButton");
       const helpPopup = document.getElementById("helpPopup");
       const closeHelpButton = document.getElementById("closeHelpButton");
 
@@ -391,6 +411,7 @@
       );
 
       let expenses = loadExpenses();
+      let deferredPrompt = null;
 
       function getTodayDate() {
         const today = new Date();
@@ -667,6 +688,21 @@
         popup.classList.add("flex");
       }
 
+      function showInstallButton() {
+        installButton.classList.remove("hidden");
+      }
+
+      async function promptInstall() {
+        if (!deferredPrompt) {
+          return;
+        }
+
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installButton.classList.add("hidden");
+      }
+
       function closePopup(popup) {
         popup.classList.add("hidden");
         popup.classList.remove("flex");
@@ -692,6 +728,8 @@
       helpButton.addEventListener("click", () => {
         openPopup(helpPopup);
       });
+
+      installButton.addEventListener("click", promptInstall);
 
       closeHelpButton.addEventListener("click", () => {
         closePopup(helpPopup);
@@ -739,9 +777,29 @@
         }
       });
 
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        showInstallButton();
+      });
+
+      window.addEventListener("appinstalled", () => {
+        installButton.classList.add("hidden");
+      });
+
       initializeDatePicker();
       renderExpenses();
       expenseInput.focus();
+    </script>
+
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch((error) => {
+            console.error("Service worker registration failed:", error);
+          });
+        });
+      }
     </script>
   </body>
 </html>
