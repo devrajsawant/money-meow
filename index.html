@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>money-meow</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              mono: ['"JetBrains Mono"', "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      body {
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: #303030 #080808;
+      }
+
+      *::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+
+      *::-webkit-scrollbar-track {
+        background: #080808;
+      }
+
+      *::-webkit-scrollbar-thumb {
+        background: #303030;
+      }
+
+      .blink {
+        animation: blink 1s steps(2, start) infinite;
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      /*
+       * Proper terminal-style dashed table.
+       * Every cell gets right and bottom dashed lines.
+       */
+      .terminal-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        border-top: 1px dashed #52525b;
+        border-left: 1px dashed #52525b;
+      }
+
+      .terminal-table th,
+      .terminal-table td {
+        border-right: 1px dashed #52525b;
+        border-bottom: 1px dashed #52525b;
+        padding: 16px 18px;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      .terminal-table th {
+        color: #71717a;
+        font-weight: 400;
+        text-transform: lowercase;
+      }
+
+      .terminal-table tbody tr {
+        transition: background-color 160ms ease;
+      }
+
+      .terminal-table tbody tr:hover {
+        background: #0d0d0d;
+      }
+
+      /*
+       * Hide the native text while keeping the calendar icon clickable.
+       * The selected date is displayed separately.
+       */
+      .date-picker-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+        opacity: 0;
+      }
+
+      .date-picker-input::-webkit-calendar-picker-indicator {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+
+  <body class="min-h-screen bg-[#080808] text-zinc-200">
+    <main
+      class="min-h-screen w-full max-w-6xl px-5 py-8 sm:px-10 sm:py-12"
+    >
+      <!-- Header -->
+      <header class="flex items-start justify-between">
+        <div>
+          <h1
+            class="text-3xl font-medium tracking-tight text-zinc-100 sm:text-4xl"
+          >
+            money-meow
+          </h1>
+
+          <p class="mt-3 text-sm text-zinc-700">local expense log</p>
+        </div>
+
+        <button
+          id="helpButton"
+          type="button"
+          aria-label="Show instructions"
+          class="flex h-10 w-10 items-center justify-center rounded-full text-xl text-zinc-600 transition hover:bg-zinc-900 hover:text-zinc-200"
+        >
+          ?
+        </button>
+      </header>
+
+      <!-- Expense input -->
+      <section class="mt-14 sm:mt-20">
+        <form id="expenseForm">
+          <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
+            <!-- Date selector -->
+            <div class="shrink-0">
+              <p class="mb-2 text-xs text-zinc-700">date</p>
+
+              <div
+                id="datePickerWrapper"
+                class="relative inline-flex min-h-12 cursor-pointer items-center gap-3 text-sm text-emerald-500 transition hover:text-emerald-400 sm:text-base"
+              >
+                <!-- Calendar icon -->
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  class="h-5 w-5 shrink-0"
+                >
+                  <path
+                    d="M7 3V6M17 3V6M4 9H20M5 5H19C19.5523 5 20 5.44772 20 6V20C20 20.5523 19.5523 21 19 21H5C4.44772 21 4 20.5523 4 20V6C4 5.44772 4.44772 5 5 5Z"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+
+                <span id="selectedDateText"> ----/--/-- </span>
+
+                <span class="text-zinc-700"> ▾ </span>
+
+                <input
+                  id="expenseDate"
+                  type="date"
+                  aria-label="Select expense date"
+                  class="date-picker-input"
+                />
+              </div>
+            </div>
+
+            <!-- Command input -->
+            <div class="min-w-0 flex-1">
+              <p class="mb-2 text-xs text-zinc-700">expense</p>
+
+              <div class="flex min-w-0 items-start gap-3">
+                <span class="text-2xl text-emerald-500 sm:text-3xl">
+                  ₹
+                </span>
+
+                <textarea
+                  id="expenseInput"
+                  rows="2"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="100 sandwich #food @want"
+                  class="min-h-[80px] w-full resize-none bg-transparent text-xl leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-700 sm:text-2xl"
+                ></textarea>
+              </div>
+
+              <p
+                id="message"
+                aria-live="polite"
+                class="ml-9 mt-2 hidden text-sm sm:ml-11"
+              ></p>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Summary -->
+      <section
+        class="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm text-zinc-600"
+      >
+        <p>
+          entries:
+          <span id="entryCount" class="text-zinc-300"> 0 </span>
+        </p>
+
+        <p>
+          total:
+          <span id="totalAmount" class="text-zinc-300"> ₹0.00 </span>
+        </p>
+
+        <button
+          id="deleteAllButton"
+          type="button"
+          class="ml-auto text-sm text-red-700 transition hover:text-red-500"
+        >
+          Delete All
+        </button>
+      </section>
+
+      <!-- Terminal table -->
+      <section class="mt-9">
+        <div id="emptyState" class="text-sm text-zinc-700">
+          no expenses yet<span class="blink">_</span>
+        </div>
+
+        <div id="expenseTableWrapper" class="hidden overflow-x-auto pb-3">
+          <table class="terminal-table min-w-[900px] text-sm sm:text-base">
+            <thead>
+              <tr>
+                <th class="w-[70px]">id</th>
+                <th class="w-[150px]">date</th>
+                <th class="w-[150px]">amount</th>
+                <th>expense</th>
+                <th class="w-[160px]">tag</th>
+                <th class="w-[140px]">type</th>
+                <th class="w-[90px] text-center">action</th>
+              </tr>
+            </thead>
+
+            <tbody id="expenseRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Help popup -->
+    <div
+      id="helpPopup"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 px-5 backdrop-blur-sm"
+    >
+      <div class="w-full max-w-md bg-[#0c0c0c] p-6 text-base shadow-2xl sm:p-7">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-zinc-200">How to add an expense</p>
+
+            <p class="mt-2 text-sm leading-6 text-zinc-600">
+              Select a date, type everything in one line and press Enter.
+            </p>
+          </div>
+
+          <button
+            id="closeHelpButton"
+            type="button"
+            aria-label="Close instructions"
+            class="text-xl text-zinc-600 transition hover:text-zinc-200"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="mt-7 space-y-6 text-sm">
+          <p class="text-emerald-400">100 sandwich #food @want</p>
+
+          <div class="space-y-3 text-zinc-500">
+            <p>
+              <span class="text-zinc-200">100</span>
+              — amount
+            </p>
+
+            <p>
+              <span class="text-zinc-200">sandwich</span>
+              — expense name
+            </p>
+
+            <p>
+              <span class="text-zinc-200">#food</span>
+              — tag
+            </p>
+
+            <p>
+              <span class="text-zinc-200">@want</span>
+              — need or want
+            </p>
+          </div>
+
+          <div class="text-zinc-600">
+            <p>Examples:</p>
+
+            <p class="mt-3 text-zinc-400">80 bus ticket #travel @need</p>
+
+            <p class="mt-2 text-zinc-400">250 movie #entertainment @want</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete confirmation -->
+    <div
+      id="deletePopup"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 px-5 backdrop-blur-sm"
+    >
+      <div class="w-full max-w-sm bg-[#0c0c0c] p-6 sm:p-7">
+        <p class="text-base text-zinc-200">Delete every expense?</p>
+
+        <p class="mt-3 text-sm leading-6 text-zinc-600">
+          This action cannot be undone.
+        </p>
+
+        <div class="mt-7 flex justify-end gap-6 text-sm">
+          <button
+            id="cancelDeleteButton"
+            type="button"
+            class="text-zinc-600 transition hover:text-zinc-200"
+          >
+            cancel
+          </button>
+
+          <button
+            id="confirmDeleteButton"
+            type="button"
+            class="text-red-600 transition hover:text-red-400"
+          >
+            delete all
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const STORAGE_KEY = "money_meow_expenses";
+      const OLD_STORAGE_KEY = "spendify_expenses";
+
+      const expenseForm = document.getElementById("expenseForm");
+      const expenseInput = document.getElementById("expenseInput");
+      const expenseDate = document.getElementById("expenseDate");
+      const selectedDateText = document.getElementById("selectedDateText");
+
+      const expenseRows = document.getElementById("expenseRows");
+      const expenseTableWrapper = document.getElementById(
+        "expenseTableWrapper",
+      );
+
+      const emptyState = document.getElementById("emptyState");
+      const entryCount = document.getElementById("entryCount");
+      const totalAmount = document.getElementById("totalAmount");
+      const message = document.getElementById("message");
+
+      const helpButton = document.getElementById("helpButton");
+      const helpPopup = document.getElementById("helpPopup");
+      const closeHelpButton = document.getElementById("closeHelpButton");
+
+      const deleteAllButton = document.getElementById("deleteAllButton");
+
+      const deletePopup = document.getElementById("deletePopup");
+      const cancelDeleteButton = document.getElementById("cancelDeleteButton");
+
+      const confirmDeleteButton = document.getElementById(
+        "confirmDeleteButton",
+      );
+
+      let expenses = loadExpenses();
+
+      function getTodayDate() {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, "0");
+        const day = String(today.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+      }
+
+      function initializeDatePicker() {
+        expenseDate.value = getTodayDate();
+        updateSelectedDateText();
+      }
+
+      function updateSelectedDateText() {
+        selectedDateText.textContent = expenseDate.value
+          ? formatStoredDate(expenseDate.value)
+          : "select date";
+      }
+
+      function loadExpenses() {
+        try {
+          let storedExpenses = localStorage.getItem(STORAGE_KEY);
+
+          /*
+           * Move existing Spendify data to the new money-meow key
+           * so previously entered expenses are not lost.
+           */
+          if (!storedExpenses) {
+            const oldExpenses = localStorage.getItem(OLD_STORAGE_KEY);
+
+            if (oldExpenses) {
+              storedExpenses = oldExpenses;
+              localStorage.setItem(STORAGE_KEY, oldExpenses);
+            }
+          }
+
+          const parsedExpenses = storedExpenses
+            ? JSON.parse(storedExpenses)
+            : [];
+
+          /*
+           * Existing entries may only have createdAt.
+           * Give them a transactionDate for backward compatibility.
+           */
+          return parsedExpenses.map((expense) => ({
+            ...expense,
+            transactionDate:
+              expense.transactionDate ||
+              getDateFromTimestamp(expense.createdAt),
+          }));
+        } catch (error) {
+          console.error("Could not load expenses:", error);
+          return [];
+        }
+      }
+
+      function saveExpenses() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+      }
+
+      function getDateFromTimestamp(timestamp) {
+        if (!timestamp) {
+          return getTodayDate();
+        }
+
+        const date = new Date(timestamp);
+
+        if (Number.isNaN(date.getTime())) {
+          return getTodayDate();
+        }
+
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+      }
+
+      function formatCurrency(amount) {
+        return new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "INR",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(amount);
+      }
+
+      /*
+       * Formats YYYY-MM-DD without creating a Date object.
+       * This avoids timezone-related date changes.
+       */
+      function formatStoredDate(dateValue) {
+        if (!dateValue) {
+          return "--/--/----";
+        }
+
+        const [year, month, day] = dateValue.split("-");
+
+        return `${day}/${month}/${year}`;
+      }
+
+      function escapeHtml(value) {
+        const temporaryElement = document.createElement("div");
+
+        temporaryElement.textContent = String(value);
+
+        return temporaryElement.innerHTML;
+      }
+
+      function parseExpenseCommand(command) {
+        const normalizedCommand = command.trim();
+
+        if (!normalizedCommand) {
+          throw new Error("type an expense first");
+        }
+
+        const commandParts = normalizedCommand.split(/\s+/);
+
+        const amount = Number.parseFloat(commandParts[0].replace(/[₹,$]/g, ""));
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          throw new Error("start with a valid amount");
+        }
+
+        const tagPart = commandParts.find((part) => part.startsWith("#"));
+
+        const typePart = commandParts.find((part) => part.startsWith("@"));
+
+        if (!tagPart || tagPart.length === 1) {
+          throw new Error("add a tag such as #food");
+        }
+
+        if (!typePart) {
+          throw new Error("add @need or @want");
+        }
+
+        const type = typePart.slice(1).toLowerCase();
+
+        if (!["need", "want"].includes(type)) {
+          throw new Error("type must be @need or @want");
+        }
+
+        const expenseName = commandParts
+          .slice(1)
+          .filter((part) => !part.startsWith("#") && !part.startsWith("@"))
+          .join(" ")
+          .trim();
+
+        if (!expenseName) {
+          throw new Error("add an expense name");
+        }
+
+        if (!expenseDate.value) {
+          throw new Error("select an expense date");
+        }
+
+        return {
+          id: Date.now(),
+          amount,
+          name: expenseName,
+          tag: tagPart.slice(1).toLowerCase(),
+          type,
+          transactionDate: expenseDate.value,
+          createdAt: new Date().toISOString(),
+        };
+      }
+
+      function showMessage(text, isError = false) {
+        message.textContent = text;
+
+        message.classList.remove("hidden", "text-red-500", "text-emerald-500");
+
+        message.classList.add(isError ? "text-red-500" : "text-emerald-500");
+
+        window.clearTimeout(showMessage.timeout);
+
+        showMessage.timeout = window.setTimeout(() => {
+          message.classList.add("hidden");
+        }, 2500);
+      }
+
+      function createExpenseRow(expense, index) {
+        const displayId = String(expenses.length - index).padStart(2, "0");
+
+        const typeClass =
+          expense.type === "need" ? "text-sky-400" : "text-amber-400";
+
+        return `
+          <tr>
+            <td class="text-zinc-700">
+              ${displayId}
+            </td>
+
+            <td class="text-zinc-500">
+              ${formatStoredDate(expense.transactionDate)}
+            </td>
+
+            <td class="text-zinc-100">
+              ${formatCurrency(expense.amount)}
+            </td>
+
+            <td class="max-w-[300px] overflow-hidden text-ellipsis text-zinc-300">
+              ${escapeHtml(expense.name)}
+            </td>
+
+            <td class="text-emerald-500">
+              #${escapeHtml(expense.tag)}
+            </td>
+
+            <td class="${typeClass}">
+              @${escapeHtml(expense.type)}
+            </td>
+
+            <td class="text-center">
+              <button
+                type="button"
+                data-delete-id="${expense.id}"
+                aria-label="Delete ${escapeHtml(expense.name)}"
+                class="delete-expense px-2 text-2xl text-zinc-700 transition hover:text-red-500"
+              >
+                ×
+              </button>
+            </td>
+          </tr>
+        `;
+      }
+
+      function renderExpenses() {
+        const hasExpenses = expenses.length > 0;
+
+        emptyState.classList.toggle("hidden", hasExpenses);
+
+        expenseTableWrapper.classList.toggle("hidden", !hasExpenses);
+
+        expenseRows.innerHTML = expenses.map(createExpenseRow).join("");
+
+        entryCount.textContent = expenses.length;
+
+        const total = expenses.reduce(
+          (sum, expense) => sum + expense.amount,
+          0,
+        );
+
+        totalAmount.textContent = formatCurrency(total);
+
+        document.querySelectorAll(".delete-expense").forEach((button) => {
+          button.addEventListener("click", () => {
+            deleteExpense(Number(button.dataset.deleteId));
+          });
+        });
+      }
+
+      function addExpense() {
+        try {
+          const expense = parseExpenseCommand(expenseInput.value);
+
+          expenses.unshift(expense);
+
+          saveExpenses();
+          renderExpenses();
+
+          expenseInput.value = "";
+          expenseInput.focus();
+
+          showMessage("expense added");
+        } catch (error) {
+          showMessage(error.message, true);
+        }
+      }
+
+      function deleteExpense(expenseId) {
+        expenses = expenses.filter((expense) => expense.id !== expenseId);
+
+        saveExpenses();
+        renderExpenses();
+      }
+
+      function openPopup(popup) {
+        popup.classList.remove("hidden");
+        popup.classList.add("flex");
+      }
+
+      function closePopup(popup) {
+        popup.classList.add("hidden");
+        popup.classList.remove("flex");
+      }
+
+      expenseForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        addExpense();
+      });
+
+      expenseInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          addExpense();
+        }
+      });
+
+      expenseDate.addEventListener("change", () => {
+        updateSelectedDateText();
+        expenseInput.focus();
+      });
+
+      helpButton.addEventListener("click", () => {
+        openPopup(helpPopup);
+      });
+
+      closeHelpButton.addEventListener("click", () => {
+        closePopup(helpPopup);
+      });
+
+      deleteAllButton.addEventListener("click", () => {
+        if (expenses.length === 0) {
+          showMessage("nothing to delete", true);
+          return;
+        }
+
+        openPopup(deletePopup);
+      });
+
+      cancelDeleteButton.addEventListener("click", () => {
+        closePopup(deletePopup);
+      });
+
+      confirmDeleteButton.addEventListener("click", () => {
+        expenses = [];
+
+        saveExpenses();
+        renderExpenses();
+        closePopup(deletePopup);
+
+        expenseInput.focus();
+      });
+
+      helpPopup.addEventListener("click", (event) => {
+        if (event.target === helpPopup) {
+          closePopup(helpPopup);
+        }
+      });
+
+      deletePopup.addEventListener("click", (event) => {
+        if (event.target === deletePopup) {
+          closePopup(deletePopup);
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closePopup(helpPopup);
+          closePopup(deletePopup);
+        }
+      });
+
+      initializeDatePicker();
+      renderExpenses();
+      expenseInput.focus();
+    </script>
+  </body>
+</html>
