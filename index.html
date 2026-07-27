@@ -521,14 +521,6 @@
 
         const typePart = commandParts.find((part) => part.startsWith("@"));
 
-        if (!tagPart || tagPart.length === 1) {
-          throw new Error("add a tag such as #food");
-        }
-
-        if (!typePart) {
-          throw new Error("add @need or @want");
-        }
-
         const type = typePart.slice(1).toLowerCase();
 
         if (!["need", "want"].includes(type)) {
